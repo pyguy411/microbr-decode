@@ -9,6 +9,12 @@ WAV files — a mixdown per song plus per-track stems.
 Not affiliated with, endorsed by, or sponsored by Roland Corporation or BOSS.
 Use it to decode your own recordings.
 
+Tested with files recorded on the **BOSS Micro-BR**. The song headers on a
+Micro-BR card identify themselves as `BR-900`, which suggests the two
+recorders share the same file format, so it may also work on BR-900 card
+backups — untested. Other BR-family or VS-family devices are also untested
+and probably won't work as-is.
+
 ## Status
 
 WORKING. Verified against all 9 songs of a full Micro-BR card: 19 WAV files
@@ -17,8 +23,9 @@ WORKING. Verified against all 9 songs of a full Micro-BR card: 19 WAV files
 Supports RDAC `mode_words` 4–8 and 16 (including uncompressed 16-bit PCM),
 with the 16 KB page framing, multi-track event mapping, and punch-in take
 chains the Micro-BR uses. The format was reverse engineered for
-interoperability with recordings made by the (discontinued) Micro-BR; other
-BR-family or VS-family devices are untested and probably won't work as-is.
+interoperability with recordings made by the (discontinued) Micro-BR and,
+likely, the related BR-900. Other devices are untested and probably won't
+work as-is.
 
 ## Installation
 

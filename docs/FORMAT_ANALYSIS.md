@@ -44,8 +44,9 @@ Fixed 500-byte header. Fields used by the decoder:
 | 0x60   | 1    | sample-rate code (0=48000, 1=44100, 2=32000) |
 | 0x61   | 1    | RDAC mode code (see table below) |
 
-The Micro-BR reports the model string `BR-900`; the `SONGPRM.BR1` file
-carries the hardware ID `MBR` at offset 0x34 (12 bytes).
+The model string at 0x20 reads `BR-900` on the tested Micro-BR cards,
+suggesting the Micro-BR and BR-900 share this container format. The
+`SONGPRM.BR1` file carries the hardware ID `MBR` at offset 0x34 (12 bytes).
 
 ### RDAC mode codes
 
