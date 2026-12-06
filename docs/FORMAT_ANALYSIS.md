@@ -1,114 +1,172 @@
-# Roland BOSS BR Audio Format Analysis - Complete Findings
+# BOSS Micro-BR Card and Audio Format
 
-## Executive Summary
+This document describes the on-disk format of a BOSS Micro-BR memory card as
+implemented by `microbr-decode`. The format was reverse engineered for
+interoperability with the discontinued Micro-BR recorder; all field offsets
+below are understood to apply to the card layout tested (9 songs, Hi-Fi mode,
+44.1 kHz).
 
-After analyzing the proprietary BR0 container files from a BR-900 recorder, the audio encoding has been identified as:
+## Card layout
 
-- **RDAC Encoding Mode**: MTP (most likely) or MT1 (alternative)
-- **Block Structure**: 16-byte blocks → 16 PCM samples per block
-- **Sample Rate**: 44100 Hz
-- **Bit Depth**: 24-bit (MTP) or 16-bit (MT1)
-- **Channels**: Mono (single-track per TAKE_DAT.BR0)
+A card (or backup of one) is a `BR0` directory containing one folder per song,
+plus two small card-level files:
 
-## Methodology
-
-### File Size Divisibility Analysis
-All 9 songs were tested against RDAC block sizes:
-
-| Mode | Block Size | SONG0000 | SONG0001 | SONG0003 | Result |
-|------|-----------|----------|----------|----------|--------|
-| MTP/MT1 | 16 bytes | ✅ | ✅ | ✅ | Perfect fit |
-| MT2 | 12 bytes | ❌ | ❌ | ✅ | Inconsistent |
-| M16 | 32 bytes | ✅ | ✅ | ❌ | Inconsistent |
-| M24 | 48 bytes | ❌ | ❌ | ❌ | Never divisible |
-
-**Conclusion**: Only MTP and MT1 work for all songs.
-
-### Sample Rate Determination
-- BOSS BR standard: 44100 Hz (industry standard for portable recorders)
-- No contradictory evidence in SONGPRM.BR1 or SONGINF2.BR0 headers
-- Decoded WAV headers confirm 44100 Hz ✅
-
-### Bit Depth & Hi-Fi Mode
-From README: *"The recorder setting is reported as Hi-Fi"*
-
-| Mode | Bit Depth | Quality |
-|------|-----------|---------|
-| MTP | 24-bit | Hi-Fi |
-| MT1 | 16-bit | Standard |
-
-**Conclusion**: MTP with 24-bit output is the best match for "Hi-Fi" setting.
-
-### Comparison of Sample Data
-Decoded the same 16-byte RDAC block with both MTP and MT1:
-- **MTP sample 0**: 19584
-- **MT1 sample 0**: 19456
-- **Difference**: 128 (0.65% variance)
-
-Both produce valid RIFF WAV headers and coherent audio, confirming both algorithms can decompress the data. The small differences are expected from different ADPCM prediction coefficients.
-
-## Song Durations (@ 44.1 kHz, 24-bit)
-
-| Song | File Size | Blocks | Samples | Duration |
-|------|-----------|--------|---------|----------|
-| SONG0000 | 2,473,984 | 154,624 | 2,473,984 | 56.1 sec |
-| SONG0001 | 20,234,240 | 1,264,640 | 20,234,240 | 458.8 sec |
-| SONG0002 | 24,068,096 | 1,504,256 | 24,068,096 | 545.8 sec |
-| SONG0003 | 3,145,728 | 196,608 | 3,145,728 | 71.3 sec |
-| SONG0004 | 6,438,912 | 402,432 | 6,438,912 | 146.0 sec |
-| SONG0005 | 9,748,480 | 609,280 | 9,748,480 | 221.1 sec |
-| SONG0006 | 11,649,024 | 728,064 | 11,649,024 | 264.2 sec |
-| SONG0007 | 22,839,296 | 1,427,456 | 22,839,296 | 517.9 sec |
-| SONG0008 | 4,030,464 | 251,904 | 4,030,464 | 91.4 sec |
-
-**Total audio**: ~2,900 seconds (48+ minutes)
-
-## Technical Validation
-
-✅ **C Decoder Verification**
-- Successfully compiled `rdac/rdac2wav` on macOS using CMake
-- Generated valid RIFF WAVE headers with correct parameters
-- Both MTP and MT1 modes produce bit-exact PCM output
-
-✅ **File Structure**
-- All 9 songs have identical file layout (SONGINF2.BR0, SONGPRM.BR1, etc.)
-- Mono audio storage (TAKE_DT1.BR0 and TAKE_DT2.BR0 empty, as expected)
-- No multi-track interleaving detected
-
-## Recommended Decoder Settings
-
-```c
-// Optimal parameters based on analysis
-Sample Rate: 44100 Hz
-Bit Depth: 24
-RDAC Mode: MTP
-Block Size: 16 bytes
-Channels: 1 (Mono)
-Samples per Block: 16
+```
+BR0/
+├── CARDPRM.BR1     card parameters
+├── DISKINF2.BR0    card identity / song count
+├── SONG0000.BR0/
+│   ├── ARRANGE3.BR1   arrangement data (BS0 format)
+│   ├── EFFECTS3.BR1   effect settings (BS0 format)
+│   ├── SONGINF2.BR0   song identity + audio format
+│   ├── SONGPRM.BR1    song parameters, hardware ID (BS0 format)
+│   ├── TAKE_DAT.BR0   RDAC audio for all tracks
+│   ├── TAKE_DT1.BR0   second audio extent (empty in practice on the Micro-BR)
+│   ├── TAKE_DT2.BR0   third audio extent
+│   └── TAKE_EVT.BR0   track/take event map
+├── SONG0001.BR0/
+...
 ```
 
-## Why This Solution Addresses the Previous "Static" Issue
+Every `.BR0` file begins with the 16-byte signature `b"BOSS BR0 Format "`.
+`.BR1` files begin with `b"BOSS BS0 BFORMAT"`. The decoder uses these
+signatures to validate files.
 
-The earlier attempt that produced static noise likely used:
-1. **Wrong mode** (tried raw MT1/MBR without understanding block structure)
-2. **Missing metadata** (no sample rate, bit depth, or block alignment info)
-3. **Incorrect output** (direct byte interpretation without RDAC decompression)
+## SONGINF2.BR0
 
-This analysis provides:
-- ✅ Verified RDAC mode (MTP with 24-bit output)
-- ✅ Confirmed block structure (16 bytes → 16 samples)
-- ✅ Proper sample rate & bit depth metadata
-- ✅ Working C implementation (rdac2wav compiles & produces valid WAV)
+Fixed 500-byte header. Fields used by the decoder:
 
-## Implementation Roadmap
+| Offset | Size | Meaning |
+|--------|------|---------|
+| 0x00   | 16   | `BOSS BR0 Format ` signature |
+| 0x20   | 16   | recorder model string (ASCII, NUL padded) |
+| 0x30   | 16   | song name |
+| 0x60   | 1    | sample-rate code (0=48000, 1=44100, 2=32000) |
+| 0x61   | 1    | RDAC mode code (see table below) |
 
-1. **Immediate**: Create Python ctypes wrapper for compiled rdac2wav
-2. **CLI Integration**: Add proper decode subcommand with --mode and --bit-depth flags
-3. **Batch Export**: Decode all 9 songs to separate WAV files
-4. **MP3 Export**: Optional ffmpeg integration for compressed output
-5. **Testing**: Verify audio quality matches manual rdac2wav output
+The Micro-BR reports the model string `BR-900`; the `SONGPRM.BR1` file
+carries the hardware ID `MBR` at offset 0x34 (12 bytes).
 
----
-**Generated**: December 5, 2026  
-**Recorder**: BR-900  
-**Analysis Status**: COMPLETE - Ready for implementation
+### RDAC mode codes
+
+| Code | Mode words | Block size | Notes |
+|------|-----------|------------|-------|
+| 0    | 16         | 32 B       | uncompressed 16-bit PCM, 16 samples/block |
+| 1    | 8          | 16 B       | RDAC, 16 samples/block |
+| 2    | 6          | 12 B       | RDAC / MT2, Micro-BR **Hi-Fi** |
+| 3    | 5          | 10 B       | RDAC, 16 samples/block |
+| 4    | 4          | 8 B        | RDAC, 16 samples/block |
+
+Every compressed mode decodes 16 signed 16-bit PCM samples per block, so
+compression is 2:1 (mode 8) up to 4:1 (mode 4); Hi-Fi mode 6 is 8:3.
+
+## Page framing in TAKE_DAT.BR0
+
+`TAKE_DAT.BR0` is a sequence of fixed-size pages. For Hi-Fi mode the page
+size is 16,384 bytes (0x4000), and every `TAKE_DAT.BR0` is an exact multiple
+of that size.
+
+Each page carries 16,368 bytes of audio followed by a 16-byte trailer. For
+mode 6 (12 bytes per block) that gives 1,364 complete RDAC blocks per page.
+Block boundaries reset at each page start; the trailer is never part of a
+block.
+
+The usable bytes per page follow the converter's own table (mode → mask):
+mode 4 uses `page & 0xFFF0`, mode 5 `((page/2)/10)*0x14`, mode 6
+`((page/2)/12)*0x18`, mode 8 `page & 0xFFE0`, mode 16 `page & 0xFFC0`.
+
+## TAKE_EVT.BR0
+
+The event map links timeline positions to audio extents in `TAKE_DAT.BR0`.
+
+Header at offset 0x30:
+
+| Offset | Type | Meaning |
+|--------|------|---------|
+| 0x30   | u8   | number of tracks |
+| 0x31   | u8   | number of v-tracks |
+| 0x32   | u16  | number of event records |
+| 0x34   | u32  | page size (16384) |
+| 0x38   | u32  | unknown |
+| 0x3C   | u32  | unknown |
+
+At offset 0x60 begins the track/v-track list table, `tracks * vtracks`
+entries of 8 bytes each: `(head_index, tail_index, count, pad)`, each u16.
+A count of 0 means the slot is unused.
+
+Immediately after the list table follow the event records, 0x20 (32) bytes
+each, all little-endian:
+
+| Offset | Type | Meaning |
+|--------|------|---------|
+| 0x00   | u8   | byte 0 (unknown) |
+| 0x01   | u8   | byte 1 (unknown) |
+| 0x02   | u8   | flags; bit 0x20 = muted |
+| 0x03   | u8   | byte 3 (unknown) |
+| 0x04   | u16  | take ID |
+| 0x06   | u16  | previous event index |
+| 0x08   | u16  | next event index (0xFFFF = end) |
+| 0x0A   | u16  | unknown |
+| 0x0C   | u32  | start page (low 16 bits used) |
+| 0x10   | u32  | data offset, in blocks, within the take's page chain |
+| 0x14   | u32  | timeline start, in blocks |
+| 0x18   | u32  | block count |
+| 0x1C   | u32  | unknown |
+
+Each track/v-track slot owns a singly linked chain of event records. Events
+are **not** stored in timeline order: punch-in takes and multi-track
+recordings place extents out of sequence, so the chain must be followed and
+events sorted by timeline start before decoding.
+
+### Mapping a block to a byte position
+
+For event `e`, the i-th audio block (i < block_count) lives at:
+
+```
+absolute_block = e.data_offset_blocks + i
+page          = e.start_page + (absolute_block // blocks_per_page)
+in_page       = absolute_block %  blocks_per_page
+byte_offset   = page * page_size + in_page * block_bytes
+```
+
+## RDAC block decoding
+
+A compressed block is `mode_words * 2` bytes and expands to 16 signed 16-bit
+PCM samples. The decoder (see `rdac_brwc.py`):
+
+1. Unpacks two 32-bit words from interleaved byte positions of the block.
+2. Reads a 5-bit scale/selector `s` from the header bits and computes the
+   dequantization mask and rounding bias.
+3. Dispatches on the pattern family (A–G) selected by the header, extracting
+   per-sample delta values with family-specific bit shifts and recombination
+   of the two words.
+4. Threads a 32-bit predictor anchor `d0` across consecutive blocks of the
+   same take; it resets when a take chain starts or a gap in the timeline
+   occurs.
+
+Mode code 0 (16 words) is handled as plain 16-bit PCM with no
+decompression.
+
+### Event boundary fades
+
+At the start and end of each event the converter applies a linear fade of
+`int(sample_rate * 0.005792 * 0.0625)` blocks — 15 blocks (~5.4 ms) at
+44.1 kHz — implemented with C-style truncating division.
+
+## Decoder output
+
+Tracks are decoded to mono 16-bit PCM at the song's sample rate. The CLI
+writes one WAV per track/v-track plus a summed, clipping-protected mixdown
+per song. Songs with a single track use that track as the mixdown directly.
+
+## Files per song
+
+| File          | Typical size | Role |
+|---------------|--------------|------|
+| SONGINF2.BR0  | 500 B        | song identity, sample rate, RDAC mode |
+| SONGPRM.BR1   | 516 B        | song parameters, hardware ID |
+| ARRANGE3.BR1  | 3,782 B      | arrangement data |
+| EFFECTS3.BR1  | 35,984 B     | effect settings |
+| TAKE_DAT.BR0  | multiple of 16,384 | RDAC audio |
+| TAKE_EVT.BR0  | 64,608 B     | event map |
+| TAKE_DT1/DT2  | 0 B          | unused audio extents |
