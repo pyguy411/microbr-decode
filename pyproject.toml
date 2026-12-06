@@ -1,0 +1,30 @@
+[project]
+name = "microbr-decode"
+version = "0.1.0"
+description = "Decode BOSS Micro-BR RDAC audio (.BR0 song folders) to WAV"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "David Jackson", email = "pyguy411@gmail.com" }
+]
+keywords = ["roland", "boss", "micro-br", "rdac", "audio", "decoder", "wav"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Sound/Audio :: Conversion",
+]
+requires-python = ">=3.10"
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/pyguy411/microbr-decode"
+
+[project.scripts]
+microbr-decode = "microbr_decode:main"
+
+[build-system]
+requires = ["uv_build>=0.13.5,<0.14.0"]
+build-backend = "uv_build"
