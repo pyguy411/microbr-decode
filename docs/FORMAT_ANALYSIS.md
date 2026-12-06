@@ -36,13 +36,13 @@ signatures to validate files.
 
 Fixed 500-byte header. Fields used by the decoder:
 
-| Offset | Size | Meaning |
-|--------|------|---------|
-| 0x00   | 16   | `BOSS BR0 Format ` signature |
-| 0x20   | 16   | recorder model string (ASCII, NUL padded) |
-| 0x30   | 16   | song name |
+| Offset | Size | Meaning                                      |
+|--------|------|----------------------------------------------|
+| 0x00   | 16   | `BOSS BR0 Format ` signature                 |
+| 0x20   | 16   | recorder model string (ASCII, NUL padded)    |
+| 0x30   | 16   | song name                                    |
 | 0x60   | 1    | sample-rate code (0=48000, 1=44100, 2=32000) |
-| 0x61   | 1    | RDAC mode code (see table below) |
+| 0x61   | 1    | RDAC mode code (see table below)             |
 
 The model string at 0x20 reads `BR-900` on the tested Micro-BR cards,
 suggesting the Micro-BR and BR-900 share this container format. The
@@ -50,13 +50,13 @@ suggesting the Micro-BR and BR-900 share this container format. The
 
 ### RDAC mode codes
 
-| Code | Mode words | Block size | Notes |
-|------|-----------|------------|-------|
+| Code | Mode words | Block size | Notes                                     |
+|------|------------|------------|-------------------------------------------|
 | 0    | 16         | 32 B       | uncompressed 16-bit PCM, 16 samples/block |
-| 1    | 8          | 16 B       | RDAC, 16 samples/block |
-| 2    | 6          | 12 B       | RDAC / MT2, Micro-BR **Hi-Fi** |
-| 3    | 5          | 10 B       | RDAC, 16 samples/block |
-| 4    | 4          | 8 B        | RDAC, 16 samples/block |
+| 1    | 8          | 16 B       | RDAC, 16 samples/block                    |
+| 2    | 6          | 12 B       | RDAC / MT2, Micro-BR **Hi-Fi**            |
+| 3    | 5          | 10 B       | RDAC, 16 samples/block                    |
+| 4    | 4          | 8 B        | RDAC, 16 samples/block                    |
 
 Every compressed mode decodes 16 signed 16-bit PCM samples per block, so
 compression is 2:1 (mode 8) up to 4:1 (mode 4); Hi-Fi mode 6 is 8:3.
@@ -82,14 +82,14 @@ The event map links timeline positions to audio extents in `TAKE_DAT.BR0`.
 
 Header at offset 0x30:
 
-| Offset | Type | Meaning |
-|--------|------|---------|
-| 0x30   | u8   | number of tracks |
-| 0x31   | u8   | number of v-tracks |
+| Offset | Type | Meaning                 |
+|--------|------|-------------------------|
+| 0x30   | u8   | number of tracks        |
+| 0x31   | u8   | number of v-tracks      |
 | 0x32   | u16  | number of event records |
-| 0x34   | u32  | page size (16384) |
-| 0x38   | u32  | unknown |
-| 0x3C   | u32  | unknown |
+| 0x34   | u32  | page size (16384)       |
+| 0x38   | u32  | unknown                 |
+| 0x3C   | u32  | unknown                 |
 
 At offset 0x60 begins the track/v-track list table, `tracks * vtracks`
 entries of 8 bytes each: `(head_index, tail_index, count, pad)`, each u16.
@@ -98,21 +98,21 @@ A count of 0 means the slot is unused.
 Immediately after the list table follow the event records, 0x20 (32) bytes
 each, all little-endian:
 
-| Offset | Type | Meaning |
-|--------|------|---------|
-| 0x00   | u8   | byte 0 (unknown) |
-| 0x01   | u8   | byte 1 (unknown) |
-| 0x02   | u8   | flags; bit 0x20 = muted |
-| 0x03   | u8   | byte 3 (unknown) |
-| 0x04   | u16  | take ID |
-| 0x06   | u16  | previous event index |
-| 0x08   | u16  | next event index (0xFFFF = end) |
-| 0x0A   | u16  | unknown |
-| 0x0C   | u32  | start page (low 16 bits used) |
+| Offset | Type | Meaning                                              |
+|--------|------|------------------------------------------------------|
+| 0x00   | u8   | byte 0 (unknown)                                     |
+| 0x01   | u8   | byte 1 (unknown)                                     |
+| 0x02   | u8   | flags; bit 0x20 = muted                              |
+| 0x03   | u8   | byte 3 (unknown)                                     |
+| 0x04   | u16  | take ID                                              |
+| 0x06   | u16  | previous event index                                 |
+| 0x08   | u16  | next event index (0xFFFF = end)                      |
+| 0x0A   | u16  | unknown                                              |
+| 0x0C   | u32  | start page (low 16 bits used)                        |
 | 0x10   | u32  | data offset, in blocks, within the take's page chain |
-| 0x14   | u32  | timeline start, in blocks |
-| 0x18   | u32  | block count |
-| 0x1C   | u32  | unknown |
+| 0x14   | u32  | timeline start, in blocks                            |
+| 0x18   | u32  | block count                                          |
+| 0x1C   | u32  | unknown                                              |
 
 Each track/v-track slot owns a singly linked chain of event records. Events
 are **not** stored in timeline order: punch-in takes and multi-track
@@ -162,12 +162,12 @@ per song. Songs with a single track use that track as the mixdown directly.
 
 ## Files per song
 
-| File          | Typical size | Role |
-|---------------|--------------|------|
-| SONGINF2.BR0  | 500 B        | song identity, sample rate, RDAC mode |
-| SONGPRM.BR1   | 516 B        | song parameters, hardware ID |
-| ARRANGE3.BR1  | 3,782 B      | arrangement data |
-| EFFECTS3.BR1  | 35,984 B     | effect settings |
-| TAKE_DAT.BR0  | multiple of 16,384 | RDAC audio |
-| TAKE_EVT.BR0  | 64,608 B     | event map |
-| TAKE_DT1/DT2  | 0 B          | unused audio extents |
+| File         | Typical size       | Role                                  |
+|--------------|--------------------|---------------------------------------|
+| SONGINF2.BR0 | 500 B              | song identity, sample rate, RDAC mode |
+| SONGPRM.BR1  | 516 B              | song parameters, hardware ID          |
+| ARRANGE3.BR1 | 3,782 B            | arrangement data                      |
+| EFFECTS3.BR1 | 35,984 B           | effect settings                       |
+| TAKE_DAT.BR0 | multiple of 16,384 | RDAC audio                            |
+| TAKE_EVT.BR0 | 64,608 B           | event map                             |
+| TAKE_DT1/DT2 | 0 B                | unused audio extents                  |

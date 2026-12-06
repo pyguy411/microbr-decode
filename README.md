@@ -17,8 +17,8 @@ and probably won't work as-is.
 
 ## Status
 
-WORKING. Verified against all 9 songs of a full Micro-BR card: 19 WAV files
-(mixdowns + stems), zero sample mismatches, zero wraparound artifacts.
+WORKING. Verified against all 9 songs of a full Micro-BR card: 19 WAV files (mixdowns + stems), zero sample mismatches,
+zero wraparound artifacts.
 
 Supports RDAC `mode_words` 4–8 and 16 (including uncompressed 16-bit PCM),
 with the 16 KB page framing, multi-track event mapping, and punch-in take
